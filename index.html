@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Map Image Tagging with User Location</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body,
+        html {
+            margin: 0;
+            height: 100%;
+        }
+
+        #map {
+            height: 100%;
+            width: 100%;
+        }
+
+        .custom-marker img {
+            width: 60px;
+            height: 60px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 2px solid #fff;
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="map"></div>
+    <input type="file" id="imageInput" accept="image/*" style="display:none" />
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Initialize map centered on Netherlands (fallback center)
+        const map = L.map('map', { zoomControl: false, attributionControl: false }).setView([52.1326, 5.2913], 7);
+
+        // Minimal map tiles (label-free)
+        // Using CARTO light_nolabels to hide city/place names. Falls back to standard OSM tiles if you prefer.
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png', {
+            subdomains: 'abcd',
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+        }).addTo(map);
+
+        // Automatically fit to the Netherlands bounds on load
+        // SW corner and NE corner (approx.): [lat, lng]
+        const netherlandsBounds = [[50.752, 3.358], [53.556, 7.227]];
+        // Fit bounds with a bit of padding and limit the maximum zoom when fitting
+        map.fitBounds(netherlandsBounds, { padding: [20, 20], maxZoom: 9 });
+
+        // Show user's location with a nicer custom SVG pin icon (does not recenter map)
+        let userMarker = null;
+        const userIcon = L.icon({
+            // SVG pin: blue outer pin with white center
+            iconUrl: 'data:image/svg+xml;utf8,' + encodeURIComponent(`
+                <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="#0074D9"/>
+                  <circle cx="12" cy="9" r="2.5" fill="#ffffff"/>
+                </svg>
+            `),
+            iconSize: [40, 40],
+            iconAnchor: [20, 40],
+            popupAnchor: [0, -36]
+        });
+
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(position => {
+                const userLatLng = [position.coords.latitude, position.coords.longitude];
+                if (userMarker) {
+                    userMarker.setLatLng(userLatLng);
+                } else {
+                    userMarker = L.marker(userLatLng, { icon: userIcon }).addTo(map).bindPopup("You are here");
+                }
+            }, err => {
+                console.warn('Geolocation error:', err);
+            });
+        }
+
+        // Load saved markers
+        const savedMarkers = JSON.parse(localStorage.getItem('mapMarkers') || '[]');
+        savedMarkers.forEach(m => {
+            const icon = L.divIcon({
+                className: 'custom-marker',
+                html: `<img src="${m.img}" title="${m.name}">`,
+                iconSize: [60, 60],
+                iconAnchor: [30, 30]
+            });
+            L.marker([m.lat, m.lng], { icon }).addTo(map);
+        });
+
+        let selectedLatLng = null;
+
+        // Click map to add image
+        map.on('click', function (e) {
+            selectedLatLng = e.latlng;
+            document.getElementById('imageInput').click();
+        });
+
+        // Handle image selection
+        document.getElementById('imageInput').addEventListener('change', function (e) {
+            const file = e.target.files[0];
+            if (!file || !selectedLatLng) return;
+
+            const reader = new FileReader();
+            reader.onload = function (event) {
+                const imgData = event.target.result;
+                const name = prompt("Enter a name/description for this location:") || "";
+
+                const icon = L.divIcon({
+                    className: 'custom-marker',
+                    html: `<img src="${imgData}" title="${name}">`,
+                    iconSize: [60, 60],
+                    iconAnchor: [30, 30]
+                });
+                L.marker([selectedLatLng.lat, selectedLatLng.lng], { icon }).addTo(map);
+
+                // Save marker
+                savedMarkers.push({
+                    lat: selectedLatLng.lat,
+                    lng: selectedLatLng.lng,
+                    name: name,
+                    img: imgData
+                });
+                localStorage.setItem('mapMarkers', JSON.stringify(savedMarkers));
+
+                selectedLatLng = null;
+                e.target.value = ''; // reset file input
+            }
+            reader.readAsDataURL(file);
+        });
+    </script>
+
+</body>
+
+</html>
