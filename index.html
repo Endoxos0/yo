@@ -143,8 +143,12 @@
         <aside id="sidebar">
             <img id="metaThumb" class="thumb" src="" alt="Preview" style="display:none" />
             <div class="field">
-                <label for="metaName">Name / Description</label>
-                <input id="metaName" type="text" placeholder="Description">
+                <label for="metaName">Name</label>
+                <input id="metaName" type="text" placeholder="Title or short name">
+            </div>
+            <div class="field">
+                <label for="metaDescription">Description</label>
+                <textarea id="metaDescription" rows="3" placeholder="More details about this marker"></textarea>
             </div>
             <div class="field">
                 <label for="metaLat">Latitude</label>
@@ -235,7 +239,7 @@
         function addLeafletMarker(m, idx) {
             const icon = L.divIcon({
                 className: 'custom-marker',
-                html: `<img src="${m.img}" title="${m.name}">`,
+                html: `<img src="${m.img}" title="${(m.name || '') + (m.description ? ' — ' + m.description : '')}">`,
                 iconSize: [60, 60],
                 iconAnchor: [30, 30]
             });
@@ -254,6 +258,7 @@
             const thumb = document.getElementById('metaThumb');
             thumb.src = m.img; thumb.style.display = 'block';
             document.getElementById('metaName').value = m.name || '';
+            document.getElementById('metaDescription').value = m.description || '';
             document.getElementById('metaLat').value = m.lat;
             document.getElementById('metaLng').value = m.lng;
             // Show sidebar
@@ -264,6 +269,7 @@
             if (selectedIdx === null) return;
             const m = savedMarkers[selectedIdx];
             m.name = document.getElementById('metaName').value;
+            m.description = document.getElementById('metaDescription').value;
             const lat = parseFloat(document.getElementById('metaLat').value);
             const lng = parseFloat(document.getElementById('metaLng').value);
             if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
@@ -273,7 +279,7 @@
             if (marker) marker.setLatLng([m.lat, m.lng]);
             const icon = L.divIcon({
                 className: 'custom-marker',
-                html: `<img src="${m.img}" title="${m.name}">`,
+                html: `<img src="${m.img}" title="${(m.name || '') + (m.description ? ' — ' + m.description : '')}">`,
                 iconSize: [60, 60],
                 iconAnchor: [30, 30]
             });
@@ -294,6 +300,7 @@
             selectedIdx = null;
             document.getElementById('metaThumb').style.display = 'none';
             document.getElementById('metaName').value = '';
+            document.getElementById('metaDescription').value = '';
             document.getElementById('metaLat').value = '';
             document.getElementById('metaLng').value = '';
             // Hide sidebar when nothing selected
